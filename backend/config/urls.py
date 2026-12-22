@@ -14,6 +14,7 @@ from schools.views import (
 )
 from syllabi.views import SyllabusDocumentViewSet
 from question_bank.views import QuestionViewSet
+from assessments.views import AssessmentViewSet, AssessmentAttemptViewSet
 
 
 def health(request):
@@ -46,6 +47,10 @@ syllabus_router.register("documents", SyllabusDocumentViewSet, basename="syllabu
 question_router = DefaultRouter()
 question_router.register("questions", QuestionViewSet, basename="question")
 
+assessment_router = DefaultRouter()
+assessment_router.register("assessments", AssessmentViewSet, basename="assessment")
+assessment_router.register("assessment-attempts", AssessmentAttemptViewSet, basename="assessment-attempt")
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
@@ -58,4 +63,5 @@ urlpatterns = [
     path("api/campus/", include(campus_router.urls)),
     path("api/syllabi/", include(syllabus_router.urls)),
     path("api/question-bank/", include(question_router.urls)),
+    path("api/", include(assessment_router.urls)),
 ]

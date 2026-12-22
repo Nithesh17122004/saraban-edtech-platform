@@ -22,7 +22,7 @@ All endpoints require a Bearer token and the `X-Institution-Slug` header.
 - `GET /api/syllabi/documents/{id}/` — retrieve document metadata.
 - `GET /api/syllabi/documents/{id}/download/` — download the PDF.
 - `PATCH /api/syllabi/documents/{id}/` — update metadata or replace the PDF.
-- `DELETE /api/syllabi/documents/{id}/` — remove the record (soft deletion is not yet implemented; use care).
+- `DELETE /api/syllabi/documents/{id}/` — soft-delete the document record; the stored file is retained for controlled retention and backup handling.
 
 For a school upload, provide `target_type=school`, `academic_year`, `school_class`, `subject`, `title` and `file`. For a campus upload, provide `target_type=campus`, `academic_year`, `programme`, `course`, `semester`, `title` and `file`.
 

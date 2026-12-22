@@ -1,24 +1,55 @@
-name: Week 1 CI
+name: Saraban EdTech CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
 jobs:
   backend-check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: saraban_edtech
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d saraban_edtech"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-not-for-production
+      DJANGO_DEBUG: "true"
+      POSTGRES_DB: saraban_edtech
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r backend/requirements.txt
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Check model and migration consistency
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+      - name: Apply database migrations
+        working-directory: backend
+        run: python manage.py migrate --noinput
       - name: Django system check
         working-directory: backend
-        env:
-          DJANGO_SECRET_KEY: ci-only-secret
-          DJANGO_DEBUG: "true"
         run: python manage.py check
+      - name: Backend automated tests
+        working-directory: backend
+        run: python manage.py test accounts
+
   frontend-build:
     runs-on: ubuntu-latest
     strategy:

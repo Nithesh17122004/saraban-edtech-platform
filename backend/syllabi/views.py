@@ -28,11 +28,13 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Reuse the verified tenant attached by the permission class. Resolve only
         # as a fallback when this method is invoked without that request context.
-        institution = getattr(self.request, "institution", None)
-        if institution is None:
-            institution = resolve_request_institution(self.request)
-        if institution is None:
+        membership = getattr(self.request, "membership", None)
+        if membership is None:
+            resolve_request_institution(self.request)
+            membership = getattr(self.request, "membership", None)
+        if membership is None or not membership.is_active or not membership.institution.is_active:
             return SyllabusDocument.objects.none()
+        institution = membership.institution
         return SyllabusDocument.objects.filter(
             institution=institution, is_active=True
         ).select_related("institution", "school_class", "subject", "programme", "course", "semester", "uploaded_by")
@@ -65,11 +67,13 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     def download(self, request, pk=None):
         # Resolve the tenant and fetch by the action's explicit primary key.
         # The institution predicate preserves strict tenant isolation.
-        institution = getattr(request, "institution", None)
-        if institution is None:
-            institution = resolve_request_institution(request)
-        if institution is None:
+        membership = getattr(request, "membership", None)
+        if membership is None:
+            resolve_request_institution(request)
+            membership = getattr(request, "membership", None)
+        if membership is None or not membership.is_active or not membership.institution.is_active:
             raise NotFound("Institution access could not be resolved.")
+        institution = membership.institution
         document = get_object_or_404(
             SyllabusDocument.objects.select_related("institution"),
             pk=pk,

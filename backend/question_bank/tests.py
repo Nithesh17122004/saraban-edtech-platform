@@ -93,3 +93,18 @@ class QuestionBankApiTests(APITestCase):
         )
         created = self.client.post("/api/question-bank/questions/", payload, format="json")
         self.assertEqual(created.status_code, 400)
+
+    def test_student_cannot_read_answer_key_from_question_bank(self):
+        student = User.objects.create_user(
+            email="student@northstar.edu", password="A-Strong-Password-2026!"
+        )
+        Membership.objects.create(
+            user=student, institution=self.institution, role=Membership.Role.STUDENT
+        )
+        token = Token.objects.create(user=student)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token.key}",
+            HTTP_X_INSTITUTION_SLUG="north-star",
+        )
+        response = self.client.get("/api/question-bank/questions/")
+        self.assertEqual(response.status_code, 403)

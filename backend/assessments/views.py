@@ -177,3 +177,178 @@ class AssessmentAttemptViewSet(viewsets.ReadOnlyModelViewSet):
             attempt.submitted_at = timezone.now()
             attempt.save(update_fields=("score", "needs_manual_review", "status", "submitted_at"))
         return Response(AssessmentAttemptSerializer(attempt).data)
+
+
+from rest_framework import mixins
+from rest_framework.viewsets import GenericViewSet
+from .models import LiveQuizSession, LiveQuizParticipant
+from .live_quiz import create_connection_ticket, is_staff, join_session, notify, submit_live_answer
+
+
+class LiveQuizSessionViewSet(mixins.ListModelMixin, GenericViewSet):
+    permission_classes = [HasActiveInstitutionMembership]
+
+    def get_queryset(self):
+        qs = LiveQuizSession.objects.filter(
+            assessment__institution=self.request.institution, is_active=True
+        ).select_related("assessment", "created_by")
+        if is_staff(self.request):
+            return qs
+        return qs.filter(status=LiveQuizSession.Status.LIVE)
+
+    def list(self, request, *args, **kwargs):
+        data = [{
+            "id": str(s.id), "assessment_id": str(s.assessment_id),
+            "assessment_title": s.assessment.title, "join_code": s.join_code,
+            "status": s.status, "participant_count": s.participants.count(),
+            "created_at": s.created_at,
+        } for s in self.get_queryset()]
+        return Response(data)
+
+    def create(self, request, *args, **kwargs):
+        if not is_staff(request):
+            raise PermissionDenied("Only teachers and institution administrators can create live quizzes.")
+        assessment_id = request.data.get("assessment_id")
+        assessment = Assessment.objects.filter(
+            id=assessment_id, institution=request.institution, is_published=True
+        ).first()
+        if not assessment:
+            raise ValidationError({"assessment_id": "Choose a published assessment in this institution."})
+        import secrets
+        for _ in range(5):
+            code = secrets.token_hex(3).upper()
+            if not LiveQuizSession.objects.filter(join_code=code).exists():
+                break
+        session = LiveQuizSession.objects.create(
+            assessment=assessment, created_by=request.user, join_code=code
+        )
+        return Response(self._session_data(session), status=status.HTTP_201_CREATED)
+
+    def _session_data(self, session):
+        return {
+            "id": str(session.id), "assessment_id": str(session.assessment_id),
+            "assessment_title": session.assessment.title, "join_code": session.join_code,
+            "status": session.status, "participant_count": session.participants.count(),
+            "started_at": session.started_at, "ends_at": session.ends_at,
+        }
+
+    def _get_session(self, request, pk):
+        session = LiveQuizSession.objects.select_related("assessment").filter(
+            id=pk, assessment__institution=request.institution, is_active=True
+        ).first()
+        if not session:
+            from rest_framework.exceptions import NotFound
+            raise NotFound("Live quiz session not found.")
+        return session
+
+    @action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        if not is_staff(request):
+            raise PermissionDenied("Only institution staff can start a live quiz.")
+        session = self._get_session(request, pk)
+        if session.status != LiveQuizSession.Status.WAITING:
+            raise ValidationError("Only a waiting session can be started.")
+        from datetime import timedelta
+        from django.utils import timezone
+        session.status = LiveQuizSession.Status.LIVE
+        session.started_at = timezone.now()
+        session.ends_at = session.started_at + timedelta(minutes=session.assessment.duration_minutes)
+        session.save(update_fields=["status", "started_at", "ends_at"])
+        notify(session, {"type": "quiz_started", "ends_at": session.ends_at.isoformat()})
+        return Response(self._session_data(session))
+
+    @action(detail=True, methods=["post"])
+    def pause(self, request, pk=None):
+        if not is_staff(request):
+            raise PermissionDenied("Only institution staff can pause a live quiz.")
+        session = self._get_session(request, pk)
+        if session.status != LiveQuizSession.Status.LIVE:
+            raise ValidationError("Only a live session can be paused.")
+        session.status = LiveQuizSession.Status.PAUSED
+        session.save(update_fields=["status"])
+        notify(session, {"type": "quiz_paused"})
+        return Response(self._session_data(session))
+
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        if not is_staff(request):
+            raise PermissionDenied("Only institution staff can resume a live quiz.")
+        session = self._get_session(request, pk)
+        if session.status != LiveQuizSession.Status.PAUSED:
+            raise ValidationError("Only a paused session can be resumed.")
+        session.status = LiveQuizSession.Status.LIVE
+        session.save(update_fields=["status"])
+        notify(session, {"type": "quiz_resumed", "ends_at": session.ends_at.isoformat() if session.ends_at else None})
+        return Response(self._session_data(session))
+
+    @action(detail=True, methods=["post"])
+    def end(self, request, pk=None):
+        if not is_staff(request):
+            raise PermissionDenied("Only institution staff can end a live quiz.")
+        session = self._get_session(request, pk)
+        if session.status == LiveQuizSession.Status.ENDED:
+            raise ValidationError("This live quiz has already ended.")
+        from django.utils import timezone
+        session.status = LiveQuizSession.Status.ENDED
+        session.ended_at = timezone.now()
+        session.save(update_fields=["status", "ended_at"])
+        notify(session, {"type": "quiz_ended"})
+        return Response(self._session_data(session))
+
+    @action(detail=False, methods=["post"])
+    def join(self, request):
+        if request.membership.role != Membership.Role.STUDENT:
+            raise PermissionDenied("Only students can join live quizzes.")
+        code = str(request.data.get("join_code", "")).strip().upper()
+        session = LiveQuizSession.objects.select_related("assessment").filter(
+            join_code=code, assessment__institution=request.institution, is_active=True
+        ).first()
+        if not session:
+            from rest_framework.exceptions import NotFound
+            raise NotFound("Live quiz code is invalid.")
+        participant = join_session(session, request.user)
+        ticket = create_connection_ticket(session, request.user)
+        return Response({
+            "session": self._session_data(session), "participant_id": str(participant.id),
+            "websocket_ticket": ticket,
+            "websocket_path": f"/ws/live-quiz/{ticket}/",
+            "questions": [{
+                "id": str(item.question_id), "prompt": item.question.prompt,
+                "question_type": item.question.question_type, "marks": str(item.marks),
+                "options": [{"id": str(o.id), "text": o.text, "position": o.position}
+                            for o in item.question.options.all()],
+            } for item in session.assessment.items.select_related("question").prefetch_related("question__options")],
+        })
+
+    @action(detail=True, methods=["post"])
+    def ticket(self, request, pk=None):
+        session = self._get_session(request, pk)
+        if request.membership.role == Membership.Role.STUDENT:
+            if not session.participants.filter(user=request.user).exists():
+                raise PermissionDenied("Join the quiz before connecting.")
+        elif not is_staff(request):
+            raise PermissionDenied("This membership cannot connect to the live quiz.")
+        ticket = create_connection_ticket(session, request.user)
+        return Response({"websocket_ticket": ticket, "websocket_path": f"/ws/live-quiz/{ticket}/"})
+
+    @action(detail=True, methods=["post"])
+    def answer(self, request, pk=None):
+        if request.membership.role != Membership.Role.STUDENT:
+            raise PermissionDenied("Only students can submit live quiz answers.")
+        session = self._get_session(request, pk)
+        selected = request.data.get("selected_option_ids", [])
+        if not isinstance(selected, list):
+            raise ValidationError({"selected_option_ids": "Expected a list."})
+        if not session.participants.filter(user=request.user).exists():
+            raise PermissionDenied("Join the live quiz before answering.")
+        answer = submit_live_answer(session, request.user, request.data.get("question_id"), selected)
+        return Response({"is_correct": answer.is_correct, "awarded_marks": str(answer.awarded_marks)})
+
+    @action(detail=True, methods=["get"])
+    def leaderboard(self, request, pk=None):
+        session = self._get_session(request, pk)
+        rows = session.participants.select_related("user").order_by("-score", "joined_at")
+        return Response([{
+            "rank": index, "participant": row.user.get_full_name() or row.user.email,
+            "score": str(row.score),
+        } for index, row in enumerate(rows, start=1)])

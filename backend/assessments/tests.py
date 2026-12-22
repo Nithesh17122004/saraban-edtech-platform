@@ -87,3 +87,51 @@ class AssessmentApiTests(APITestCase):
             "scope": "school", "title": "Invalid", "question_ids": [str(foreign.id)],
         }, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class LiveQuizApiTests(AssessmentApiTests):
+    def test_teacher_can_create_and_start_live_quiz_and_student_can_join_and_answer(self):
+        from .models import LiveQuizSession, LiveQuizAnswer
+        self.assessment.is_published = True
+        self.assessment.save(update_fields=["is_published"])
+        created = self.client.post("/api/live-sessions/", {
+            "assessment_id": str(self.assessment.id)
+        }, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        session_id = created.data["id"]
+        started = self.client.post(f"/api/live-sessions/{session_id}/start/", {}, format="json")
+        self.assertEqual(started.status_code, 200, started.data)
+        self._authenticate(self.student, "student")
+        joined = self.client.post("/api/live-sessions/join/", {
+            "join_code": created.data["join_code"]
+        }, format="json")
+        self.assertEqual(joined.status_code, 200, joined.data)
+        self.assertIn("websocket_ticket", joined.data)
+        answered = self.client.post(f"/api/live-sessions/{session_id}/answer/", {
+            "question_id": str(self.question.id),
+            "selected_option_ids": [str(self.correct.id)],
+        }, format="json")
+        self.assertEqual(answered.status_code, 200, answered.data)
+        self.assertTrue(answered.data["is_correct"])
+        self.assertEqual(LiveQuizAnswer.objects.count(), 1)
+        board = self.client.get(f"/api/live-sessions/{session_id}/leaderboard/")
+        self.assertEqual(board.status_code, 200)
+        self.assertEqual(board.data[0]["score"], "2.00")
+
+    def test_student_cannot_create_live_quiz(self):
+        self._authenticate(self.student, "student")
+        response = self.client.post("/api/live-sessions/", {
+            "assessment_id": str(self.assessment.id)
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_student_cannot_join_waiting_session(self):
+        from .models import LiveQuizSession
+        session = LiveQuizSession.objects.create(
+            assessment=self.assessment, created_by=self.teacher, join_code="A1B2C3"
+        )
+        self._authenticate(self.student, "student")
+        response = self.client.post("/api/live-sessions/join/", {
+            "join_code": session.join_code
+        }, format="json")
+        self.assertEqual(response.status_code, 400)

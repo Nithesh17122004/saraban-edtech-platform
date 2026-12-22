@@ -14,7 +14,7 @@ from schools.views import (
 )
 from syllabi.views import SyllabusDocumentViewSet
 from question_bank.views import QuestionViewSet
-from assessments.views import AssessmentViewSet, AssessmentAttemptViewSet
+from assessments.views import AssessmentViewSet, AssessmentAttemptViewSet, LiveQuizSessionViewSet
 
 
 def health(request):
@@ -50,6 +50,7 @@ question_router.register("questions", QuestionViewSet, basename="question")
 assessment_router = DefaultRouter()
 assessment_router.register("assessments", AssessmentViewSet, basename="assessment")
 assessment_router.register("assessment-attempts", AssessmentAttemptViewSet, basename="assessment-attempt")
+assessment_router.register("live-sessions", LiveQuizSessionViewSet, basename="live-session")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

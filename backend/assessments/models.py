@@ -78,3 +78,61 @@ class AttemptAnswer(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("attempt", "question"), name="assessment_unique_attempt_answer")]
+
+
+class LiveQuizSession(models.Model):
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting"
+        LIVE = "live", "Live"
+        PAUSED = "paused", "Paused"
+        ENDED = "ended", "Ended"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assessment = models.ForeignKey(Assessment, on_delete=models.CASCADE, related_name="live_sessions")
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="created_live_quizzes")
+    join_code = models.CharField(max_length=8, unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.WAITING)
+    started_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=("join_code", "status"), name="livequiz_code_status_idx")]
+
+
+class LiveQuizParticipant(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveQuizSession, on_delete=models.CASCADE, related_name="participants")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="live_quiz_participations")
+    score = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    joined_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-score", "joined_at"]
+        constraints = [models.UniqueConstraint(fields=("session", "user"), name="livequiz_unique_participant")]
+
+
+class LiveQuizAnswer(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    participant = models.ForeignKey(LiveQuizParticipant, on_delete=models.CASCADE, related_name="answers")
+    question = models.ForeignKey("question_bank.Question", on_delete=models.PROTECT, related_name="live_quiz_answers")
+    selected_option_ids = models.JSONField(default=list, blank=True)
+    is_correct = models.BooleanField(default=False)
+    awarded_marks = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    answered_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("participant", "question"), name="livequiz_unique_answer")]
+
+
+class LiveQuizConnectionTicket(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveQuizSession, on_delete=models.CASCADE, related_name="connection_tickets")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="live_quiz_tickets")
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)

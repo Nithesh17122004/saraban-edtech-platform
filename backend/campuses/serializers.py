@@ -80,7 +80,10 @@ class CampusStudentSerializer(CampusTenantSerializer):
 class CourseOfferingSerializer(CampusTenantSerializer):
     course_code = serializers.CharField(source="course.code", read_only=True)
     course_title = serializers.CharField(source="course.title", read_only=True)
-    semester_label = serializers.CharField(source="semester.__str__", read_only=True)
+    semester_label = serializers.SerializerMethodField()
+    def get_semester_label(self, obj):
+        return str(obj.semester)
+
     class Meta:
         model = CourseOffering
         fields = ("id", "course", "course_code", "course_title", "semester", "semester_label", "faculty", "section_code", "capacity", "is_active")

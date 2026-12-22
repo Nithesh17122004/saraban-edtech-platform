@@ -2,10 +2,9 @@ from pathlib import Path
 from django.http import FileResponse
 from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404
-from rest_framework import permissions, status, viewsets
+from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
-from rest_framework.response import Response
 from accounts.permissions import HasActiveInstitutionMembership, resolve_request_institution
 from accounts.models import Membership
 from .models import SyllabusDocument
@@ -26,23 +25,27 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [SyllabusPermission]
 
     def get_queryset(self):
-        # Reuse the verified tenant attached by the permission class. Resolve only
-        # as a fallback when this method is invoked without that request context.
-        membership = getattr(self.request, "membership", None)
-        if membership is None:
-            resolve_request_institution(self.request)
-            membership = getattr(self.request, "membership", None)
-        if membership is None or not membership.is_active or not membership.institution.is_active:
+        # Resolve the tenant from the authenticated user + tenant header for
+        # every request. Do not rely on a request attribute populated by an
+        # earlier request or by a different DRF request wrapper.
+        institution = resolve_request_institution(self.request)
+        if institution is None:
             return SyllabusDocument.objects.none()
-        institution = membership.institution
         return SyllabusDocument.objects.filter(
-            institution=institution, is_active=True
-        ).select_related("institution", "school_class", "subject", "programme", "course", "semester", "uploaded_by")
+            institution_id=institution.pk,
+            is_active=True,
+        ).select_related(
+            "institution", "school_class", "subject", "programme",
+            "course", "semester", "uploaded_by",
+        )
 
     def perform_create(self, serializer):
+        institution = resolve_request_institution(self.request)
+        if institution is None:
+            raise NotFound("Institution access could not be resolved.")
         uploaded = serializer.validated_data["file"]
         serializer.save(
-            institution=self.request.institution,
+            institution=institution,
             uploaded_by=self.request.user,
             original_filename=Path(uploaded.name).name[:255],
             file_size=uploaded.size,
@@ -65,19 +68,13 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):
-        # Resolve the tenant and fetch by the action's explicit primary key.
-        # The institution predicate preserves strict tenant isolation.
-        membership = getattr(request, "membership", None)
-        if membership is None:
-            resolve_request_institution(request)
-            membership = getattr(request, "membership", None)
-        if membership is None or not membership.is_active or not membership.institution.is_active:
+        institution = resolve_request_institution(request)
+        if institution is None:
             raise NotFound("Institution access could not be resolved.")
-        institution = membership.institution
         document = get_object_or_404(
             SyllabusDocument.objects.select_related("institution"),
             pk=pk,
-            institution=institution,
+            institution_id=institution.pk,
             is_active=True,
         )
         if not document.file:

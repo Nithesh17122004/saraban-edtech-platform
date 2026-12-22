@@ -1,6 +1,7 @@
 import tempfile
 from django.contrib.auth import get_user_model
 from django.test import override_settings
+from django.urls import reverse
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -46,7 +47,8 @@ class SyllabusApiTests(APITestCase):
         self.assertEqual(document.institution, self.institution)
         self.assertEqual(document.uploaded_by, self.user)
         self.assertEqual(document.file_size, len(b"%PDF-1.4\n% test PDF data"))
-        download = self.client.get(f"/api/syllabi/documents/{document.id}/download/")
+        download_url = reverse("syllabus-document-download", kwargs={"pk": document.pk})
+        download = self.client.get(download_url)
         self.assertEqual(download.status_code, 200, f"Download response: {download.status_code} {getattr(download, 'data', None)}")
         self.assertEqual(download["Content-Type"], "application/pdf")
 

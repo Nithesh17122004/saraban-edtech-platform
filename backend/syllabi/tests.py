@@ -1,0 +1,77 @@
+import tempfile
+from django.contrib.auth import get_user_model
+from django.test import override_settings
+from rest_framework.authtoken.models import Token
+from rest_framework.test import APITestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from institutions.models import Institution
+from accounts.models import Membership
+from schools.models import SchoolClass, Subject
+from .models import SyllabusDocument
+
+User = get_user_model()
+
+
+class SyllabusApiTests(APITestCase):
+    def setUp(self):
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.addCleanup(self.media_dir.cleanup)
+
+        self.institution = Institution.objects.create(name="Sunrise School", slug="sunrise-school", institution_type="school")
+        self.user = User.objects.create_user(email="teacher@sunrise.edu", password="A-Strong-Password-2026!")
+        Membership.objects.create(user=self.user, institution=self.institution, role=Membership.Role.TEACHER)
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}", HTTP_X_INSTITUTION_SLUG="sunrise-school")
+        self.school_class = SchoolClass.objects.create(institution=self.institution, name="Grade 8", code="grade-8")
+        self.subject = Subject.objects.create(institution=self.institution, name="Science", code="science")
+
+    def pdf_upload(self, name="science-syllabus.pdf", content=b"%PDF-1.4\n% test PDF data"):
+        return SimpleUploadedFile(name, content, content_type="application/pdf")
+
+    def test_teacher_can_upload_and_download_mapped_pdf(self):
+        response = self.client.post("/api/syllabi/documents/", {
+            "title": "Grade 8 Science Syllabus",
+            "description": "Term syllabus",
+            "target_type": "school",
+            "academic_year": "2026-2027",
+            "school_class": str(self.school_class.id),
+            "subject": str(self.subject.id),
+            "file": self.pdf_upload(),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 201)
+        document = SyllabusDocument.objects.get()
+        self.assertEqual(document.institution, self.institution)
+        self.assertEqual(document.uploaded_by, self.user)
+        self.assertEqual(document.file_size, len(b"%PDF-1.4\n% test PDF data"))
+        download = self.client.get(f"/api/syllabi/documents/{document.id}/download/")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download["Content-Type"], "application/pdf")
+
+    def test_rejects_non_pdf_content_even_with_pdf_extension(self):
+        response = self.client.post("/api/syllabi/documents/", {
+            "title": "Invalid upload",
+            "target_type": "school",
+            "academic_year": "2026-2027",
+            "school_class": str(self.school_class.id),
+            "subject": str(self.subject.id),
+            "file": self.pdf_upload(content=b"not a PDF"),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(SyllabusDocument.objects.count(), 0)
+
+    def test_rejects_mapping_from_another_institution(self):
+        other = Institution.objects.create(name="West School", slug="west-school", institution_type="school")
+        foreign_class = SchoolClass.objects.create(institution=other, name="Grade 8", code="grade-8")
+        response = self.client.post("/api/syllabi/documents/", {
+            "title": "Foreign class syllabus",
+            "target_type": "school",
+            "academic_year": "2026-2027",
+            "school_class": str(foreign_class.id),
+            "subject": str(self.subject.id),
+            "file": self.pdf_upload(),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(SyllabusDocument.objects.count(), 0)

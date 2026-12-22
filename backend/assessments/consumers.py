@@ -32,7 +32,7 @@ class LiveQuizConsumer(AsyncJsonWebsocketConsumer):
         ticket = LiveQuizConnectionTicket.objects.select_related(
             "session__assessment", "user"
         ).filter(token_hash=digest, expires_at__gt=timezone.now(), used_at__isnull=True).first()
-        if not ticket or not ticket.session.is_active:
+        if not ticket or not ticket.session.is_active or ticket.session.status == LiveQuizSession.Status.ENDED:
             return None
         from accounts.models import Membership
         membership = Membership.objects.filter(

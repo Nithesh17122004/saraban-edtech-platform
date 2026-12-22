@@ -70,5 +70,11 @@ def submit_live_answer(session, user, question_id, selected_option_ids):
         )
         participant.score = sum((a.awarded_marks for a in participant.answers.all()), 0)
         participant.save(update_fields=["score", "updated_at"])
-    notify(session, {"type": "answer_received", "participant_count": session.participants.count()})
+    leaderboard = [{
+        "rank": index, "participant": participant.user.get_full_name() or participant.user.email,
+        "score": str(participant.score),
+    } for index, participant in enumerate(
+        session.participants.select_related("user").order_by("-score", "joined_at"), start=1
+    )]
+    notify(session, {"type": "leaderboard_updated", "participant_count": len(leaderboard), "leaderboard": leaderboard})
     return answer

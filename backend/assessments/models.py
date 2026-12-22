@@ -94,6 +94,7 @@ class LiveQuizSession(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.WAITING)
     started_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
+    remaining_seconds = models.PositiveIntegerField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

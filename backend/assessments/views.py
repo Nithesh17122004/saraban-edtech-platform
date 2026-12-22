@@ -264,8 +264,10 @@ class LiveQuizSessionViewSet(mixins.ListModelMixin, GenericViewSet):
         session = self._get_session(request, pk)
         if session.status != LiveQuizSession.Status.LIVE:
             raise ValidationError("Only a live session can be paused.")
+        from django.utils import timezone
+        session.remaining_seconds = max(0, int((session.ends_at - timezone.now()).total_seconds())) if session.ends_at else 0
         session.status = LiveQuizSession.Status.PAUSED
-        session.save(update_fields=["status"])
+        session.save(update_fields=["status", "remaining_seconds"])
         notify(session, {"type": "quiz_paused"})
         return Response(self._session_data(session))
 
@@ -276,8 +278,13 @@ class LiveQuizSessionViewSet(mixins.ListModelMixin, GenericViewSet):
         session = self._get_session(request, pk)
         if session.status != LiveQuizSession.Status.PAUSED:
             raise ValidationError("Only a paused session can be resumed.")
+        from datetime import timedelta
+        from django.utils import timezone
         session.status = LiveQuizSession.Status.LIVE
-        session.save(update_fields=["status"])
+        if session.remaining_seconds is not None:
+            session.ends_at = timezone.now() + timedelta(seconds=session.remaining_seconds)
+            session.remaining_seconds = None
+        session.save(update_fields=["status", "ends_at", "remaining_seconds"])
         notify(session, {"type": "quiz_resumed", "ends_at": session.ends_at.isoformat() if session.ends_at else None})
         return Response(self._session_data(session))
 
@@ -342,7 +349,7 @@ class LiveQuizSessionViewSet(mixins.ListModelMixin, GenericViewSet):
         if not session.participants.filter(user=request.user).exists():
             raise PermissionDenied("Join the live quiz before answering.")
         answer = submit_live_answer(session, request.user, request.data.get("question_id"), selected)
-        return Response({"is_correct": answer.is_correct, "awarded_marks": str(answer.awarded_marks)})
+        return Response({"accepted": True})
 
     @action(detail=True, methods=["get"])
     def leaderboard(self, request, pk=None):

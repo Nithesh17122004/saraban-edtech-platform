@@ -112,7 +112,7 @@ class LiveQuizApiTests(AssessmentApiTests):
             "selected_option_ids": [str(self.correct.id)],
         }, format="json")
         self.assertEqual(answered.status_code, 200, answered.data)
-        self.assertTrue(answered.data["is_correct"])
+        self.assertTrue(answered.data["accepted"])
         self.assertEqual(LiveQuizAnswer.objects.count(), 1)
         board = self.client.get(f"/api/live-sessions/{session_id}/leaderboard/")
         self.assertEqual(board.status_code, 200)
@@ -135,3 +135,29 @@ class LiveQuizApiTests(AssessmentApiTests):
             "join_code": session.join_code
         }, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+    def test_pause_and_resume_preserve_remaining_time(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        self.assessment.is_published = True
+        self.assessment.save(update_fields=["is_published"])
+        created = self.client.post("/api/live-sessions/", {
+            "assessment_id": str(self.assessment.id)
+        }, format="json")
+        session_id = created.data["id"]
+        self.client.post(f"/api/live-sessions/{session_id}/start/", {}, format="json")
+        session = __import__("assessments.models", fromlist=["LiveQuizSession"]).LiveQuizSession.objects.get(id=session_id)
+        original_end = session.ends_at
+        paused = self.client.post(f"/api/live-sessions/{session_id}/pause/", {}, format="json")
+        self.assertEqual(paused.status_code, 200, paused.data)
+        session.refresh_from_db()
+        self.assertEqual(session.status, "paused")
+        self.assertIsNotNone(session.remaining_seconds)
+        resumed = self.client.post(f"/api/live-sessions/{session_id}/resume/", {}, format="json")
+        self.assertEqual(resumed.status_code, 200, resumed.data)
+        session.refresh_from_db()
+        self.assertEqual(session.status, "live")
+        self.assertIsNone(session.remaining_seconds)
+        self.assertGreater(session.ends_at, timezone.now())
+        self.assertLessEqual(session.ends_at, original_end + timedelta(seconds=2))

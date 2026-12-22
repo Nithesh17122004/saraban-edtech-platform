@@ -9,8 +9,9 @@ class QuestionBankPermission(HasActiveInstitutionMembership):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        if request.method in permissions.SAFE_METHODS:
-            return True
+        # Question records include answer keys. Until the assessment delivery
+        # layer is implemented, only institution admins and teachers may read
+        # or modify the bank; students/parents must not receive correct answers.
         return request.membership.role in (Membership.Role.INSTITUTION_ADMIN, Membership.Role.TEACHER)
 
 

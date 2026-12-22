@@ -1,7 +1,8 @@
 from rest_framework import permissions, status
-from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.authtoken.models import Token
+from .permissions import HasActiveInstitutionMembership
 from .serializers import InstitutionRegistrationSerializer, CurrentUserSerializer
 
 
@@ -41,3 +42,19 @@ class LogoutView(APIView):
 class MeView(APIView):
     def get(self, request):
         return Response(CurrentUserSerializer(request.user).data)
+
+
+class InstitutionContextView(APIView):
+    permission_classes = [HasActiveInstitutionMembership]
+
+    def get(self, request):
+        membership = request.membership
+        return Response({
+            "institution": {
+                "id": str(membership.institution_id),
+                "name": membership.institution.name,
+                "slug": membership.institution.slug,
+                "type": membership.institution.institution_type,
+            },
+            "role": membership.role,
+        })

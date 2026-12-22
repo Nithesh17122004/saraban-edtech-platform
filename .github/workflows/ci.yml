@@ -48,7 +48,7 @@ jobs:
         run: python manage.py check
       - name: Backend automated tests
         working-directory: backend
-        run: python manage.py test accounts schools campuses syllabi
+        run: python manage.py test accounts schools campuses syllabi question_bank
 
   frontend-build:
     runs-on: ubuntu-latest

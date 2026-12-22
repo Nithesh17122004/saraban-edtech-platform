@@ -26,9 +26,11 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [SyllabusPermission]
 
     def get_queryset(self):
-        # Resolve the tenant for every request, including detail actions. This avoids
-        # relying on request attributes populated by a previous permission path.
-        institution = resolve_request_institution(self.request)
+        # Reuse the verified tenant attached by the permission class. Resolve only
+        # as a fallback when this method is invoked without that request context.
+        institution = getattr(self.request, "institution", None)
+        if institution is None:
+            institution = resolve_request_institution(self.request)
         if institution is None:
             return SyllabusDocument.objects.none()
         return SyllabusDocument.objects.filter(
@@ -63,7 +65,9 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     def download(self, request, pk=None):
         # Resolve the tenant and fetch by the action's explicit primary key.
         # The institution predicate preserves strict tenant isolation.
-        institution = resolve_request_institution(request)
+        institution = getattr(request, "institution", None)
+        if institution is None:
+            institution = resolve_request_institution(request)
         if institution is None:
             raise NotFound("Institution access could not be resolved.")
         document = get_object_or_404(

@@ -7,7 +7,7 @@ MAX_SYLLABUS_BYTES = 20 * 1024 * 1024
 
 
 class SyllabusDocumentSerializer(serializers.ModelSerializer):
-    file = serializers.FileField(write_only=True, required=False)
+    file = serializers.FileField(write_only=True, required=True)
     file_name = serializers.CharField(source="original_filename", read_only=True)
     download_endpoint = serializers.SerializerMethodField()
 

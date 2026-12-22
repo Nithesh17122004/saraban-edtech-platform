@@ -49,7 +49,7 @@ class SyllabusApiTests(APITestCase):
         self.assertEqual(document.file_size, len(b"%PDF-1.4\n% test PDF data"))
         list_response = self.client.get("/api/syllabi/documents/")
         self.assertEqual(list_response.status_code, 200, f"List response: {list_response.status_code} {getattr(list_response, 'data', None)}")
-        self.assertTrue(any(str(item["id"]) == str(document.pk) for item in list_response.data), f"Uploaded document missing from tenant list: {list_response.data}")
+        self.assertTrue(any(str(item["id"]) == str(document.pk) for item in list_response.data), f"Uploaded document missing from tenant list: {list_response.data}; document_institution={document.institution_id}; selected_institution={self.institution.pk}; active={document.is_active}")
         detail_url = reverse("syllabus-document-detail", kwargs={"pk": document.pk})
         detail = self.client.get(detail_url)
         self.assertEqual(detail.status_code, 200, f"Detail response: {detail.status_code} {getattr(detail, 'data', None)}")

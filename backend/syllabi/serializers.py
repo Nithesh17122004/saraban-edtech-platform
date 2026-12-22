@@ -19,7 +19,7 @@ class SyllabusDocumentSerializer(serializers.ModelSerializer):
             "file", "file_name", "file_size", "download_endpoint",
             "uploaded_by", "created_at", "updated_at", "is_active",
         )
-        read_only_fields = ("id", "file_name", "file_size", "download_endpoint", "uploaded_by", "created_at", "updated_at")
+        read_only_fields = ("id", "file_name", "file_size", "download_endpoint", "uploaded_by", "created_at", "updated_at", "is_active")
 
     def get_download_endpoint(self, obj):
         return f"/api/syllabi/documents/{obj.pk}/download/"

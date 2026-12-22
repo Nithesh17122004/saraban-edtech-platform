@@ -35,7 +35,7 @@ class SyllabusDocument(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=("institution", "target_type", "academic_year"))]
+        indexes = [models.Index(fields=("institution", "target_type", "academic_year"), name="syllabi_inst_target_year_idx")]
 
     def clean(self):
         if self.target_type == self.TargetType.SCHOOL:

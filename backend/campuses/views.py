@@ -12,6 +12,8 @@ class CampusManagementPermission(HasActiveInstitutionMembership):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
+        if request.institution.institution_type not in ("college", "university"):
+            return False
         if request.method in permissions.SAFE_METHODS:
             return True
         return request.membership.role in (Membership.Role.INSTITUTION_ADMIN, Membership.Role.TEACHER)

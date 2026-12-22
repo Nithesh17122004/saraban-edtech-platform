@@ -22,7 +22,7 @@ class SyllabusDocumentSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "file_name", "file_size", "download_endpoint", "uploaded_by", "created_at", "updated_at")
 
     def get_download_endpoint(self, obj):
-        return f"/api/syllabi/{obj.pk}/download/"
+        return f"/api/syllabi/documents/{obj.pk}/download/"
 
     def validate_file(self, value):
         if value.size > MAX_SYLLABUS_BYTES:

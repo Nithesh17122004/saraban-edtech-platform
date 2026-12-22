@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 from institutions.models import Institution
@@ -26,6 +27,10 @@ class InstitutionRegistrationSerializer(serializers.Serializer):
             raise serializers.ValidationError("This institution URL identifier is already in use.")
         return value.lower()
 
+    def validate(self, attrs):
+        validate_password(attrs["password"], user=User(email=attrs.get("email", "")))
+        return attrs
+
     @transaction.atomic
     def create(self, validated_data):
         institution = Institution.objects.create(
@@ -33,8 +38,7 @@ class InstitutionRegistrationSerializer(serializers.Serializer):
             slug=validated_data["institution_slug"],
             institution_type=validated_data["institution_type"],
         )
-        name = validated_data["admin_name"].strip()
-        parts = name.split(maxsplit=1)
+        parts = validated_data["admin_name"].strip().split(maxsplit=1)
         user = User.objects.create_user(
             email=validated_data["email"],
             password=validated_data["password"],

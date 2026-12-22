@@ -1,10 +1,26 @@
+from django import forms
 from django.contrib import admin
+from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.admin import UserAdmin
 from .models import User, Membership
 
 
+class EmailUserCreationForm(UserCreationForm):
+    class Meta:
+        model = User
+        fields = ("email",)
+
+
+class EmailUserChangeForm(UserChangeForm):
+    class Meta:
+        model = User
+        fields = ("email",)
+
+
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
+    form = EmailUserChangeForm
+    add_form = EmailUserCreationForm
     ordering = ("email",)
     list_display = ("email", "first_name", "last_name", "is_staff", "is_active")
     search_fields = ("email", "first_name", "last_name")

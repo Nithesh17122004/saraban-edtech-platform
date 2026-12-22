@@ -1,5 +1,6 @@
 from pathlib import Path
 from django.http import FileResponse
+from django.core.files.storage import default_storage
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -39,11 +40,18 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         uploaded = serializer.validated_data.get("file")
+        old_file_name = serializer.instance.file.name if uploaded is not None else None
         values = {}
         if uploaded is not None:
             values["original_filename"] = Path(uploaded.name).name[:255]
             values["file_size"] = uploaded.size
-        serializer.save(**values)
+        document = serializer.save(**values)
+        if old_file_name and old_file_name != document.file.name:
+            default_storage.delete(old_file_name)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):

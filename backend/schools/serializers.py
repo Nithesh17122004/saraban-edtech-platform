@@ -22,6 +22,14 @@ class TenantModelSerializer(serializers.ModelSerializer):
 
 
 class AcademicYearSerializer(TenantModelSerializer):
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({"end_date": "End date must be after start date."})
+        return attrs
+
     class Meta:
         model = AcademicYear
         fields = ("id", "name", "start_date", "end_date", "is_current", "is_active", "created_at")

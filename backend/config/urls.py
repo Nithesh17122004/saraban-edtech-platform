@@ -1,12 +1,27 @@
 from django.contrib import admin
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
 from accounts.views import RegisterInstitutionView, LoginView, LogoutView, MeView, InstitutionContextView
+from schools.views import (
+    AcademicYearViewSet, SchoolClassViewSet, SectionViewSet, SubjectViewSet,
+    TeacherViewSet, StudentViewSet, ClassSubjectViewSet, StudentEnrollmentViewSet,
+)
 
 
 def health(request):
     return JsonResponse({"status": "ok", "service": "saraban-edtech-api"})
 
+
+router = DefaultRouter()
+router.register("academic-years", AcademicYearViewSet, basename="academic-year")
+router.register("classes", SchoolClassViewSet, basename="school-class")
+router.register("sections", SectionViewSet, basename="section")
+router.register("subjects", SubjectViewSet, basename="subject")
+router.register("teachers", TeacherViewSet, basename="teacher")
+router.register("students", StudentViewSet, basename="student")
+router.register("class-subjects", ClassSubjectViewSet, basename="class-subject")
+router.register("enrollments", StudentEnrollmentViewSet, basename="student-enrollment")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -16,4 +31,5 @@ urlpatterns = [
     path("api/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/auth/me/", MeView.as_view(), name="me"),
     path("api/auth/institution-context/", InstitutionContextView.as_view(), name="institution-context"),
+    path("api/school/", include(router.urls)),
 ]

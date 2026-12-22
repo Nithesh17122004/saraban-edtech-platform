@@ -38,6 +38,7 @@ class SyllabusApiTests(APITestCase):
             "description": "Term syllabus",
             "target_type": "school",
             "academic_year": "2026-2027",
+            "is_active": False,  # Client input must not override server-managed lifecycle state.
             "school_class": str(self.school_class.id),
             "subject": str(self.subject.id),
             "file": self.pdf_upload(),

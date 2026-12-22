@@ -5,7 +5,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
-from accounts.permissions import HasActiveInstitutionMembership
+from accounts.permissions import HasActiveInstitutionMembership, resolve_request_institution
 from accounts.models import Membership
 from .models import SyllabusDocument
 from .serializers import SyllabusDocumentSerializer
@@ -25,8 +25,13 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [SyllabusPermission]
 
     def get_queryset(self):
+        # Resolve the tenant for every request, including detail actions. This avoids
+        # relying on request attributes populated by a previous permission path.
+        institution = resolve_request_institution(self.request)
+        if institution is None:
+            return SyllabusDocument.objects.none()
         return SyllabusDocument.objects.filter(
-            institution=self.request.institution, is_active=True
+            institution=institution, is_active=True
         ).select_related("institution", "school_class", "subject", "programme", "course", "semester", "uploaded_by")
 
     def perform_create(self, serializer):

@@ -191,7 +191,6 @@ class CourseEnrollment(CampusOwnedModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("institution", "student", "offering"), name="uniq_student_course_offering")]
-        indexes = [models.Index(fields=("institution", "offering", "status"))]
 
     def clean(self):
         if self.student_id and self.student.institution_id != self.institution_id:

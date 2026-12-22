@@ -11,6 +11,13 @@ class TenantModelSerializer(serializers.ModelSerializer):
             related = attrs.get(field)
             if related is not None and related.institution_id != institution.id:
                 raise serializers.ValidationError({field: "Selected record belongs to another institution."})
+        user = attrs.get("user")
+        if user is not None and self.Meta.model in (Teacher, Student):
+            required_role = Membership.Role.TEACHER if self.Meta.model is Teacher else Membership.Role.STUDENT
+            if not Membership.objects.filter(
+                user=user, institution=institution, role=required_role, is_active=True
+            ).exists():
+                raise serializers.ValidationError({"user": f"User must have an active {required_role} membership in this institution."})
         return attrs
 
 

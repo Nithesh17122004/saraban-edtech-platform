@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path
-from accounts.views import RegisterInstitutionView, LoginView, LogoutView, MeView
+from accounts.views import RegisterInstitutionView, LoginView, LogoutView, MeView, InstitutionContextView
 
 
 def health(request):
@@ -15,4 +15,5 @@ urlpatterns = [
     path("api/auth/login/", LoginView.as_view(), name="login"),
     path("api/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/auth/me/", MeView.as_view(), name="me"),
+    path("api/auth/institution-context/", InstitutionContextView.as_view(), name="institution-context"),
 ]

@@ -72,4 +72,4 @@ docs/
 
 ## Current status
 
-Week 1 is a foundation scaffold, not a production-ready application. Authentication, role-based access, tenant isolation enforcement, academic workflows, AI features, production hosting and load testing are planned for later milestones.
+Week 1 is a foundation scaffold, not a production-ready application. Phase 2 authentication and membership foundations have been added: email-based accounts, bearer-token login/logout, institution roles, and membership-checked tenant context. Automated verification of the Phase 2 migration and backend tests is pending. Academic workflows, institution approval, email verification, production token lifecycle, AI features, hosting and load testing remain later milestones.

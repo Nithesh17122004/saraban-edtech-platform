@@ -17,23 +17,25 @@ def health(request):
     return JsonResponse({"status": "ok", "service": "saraban-edtech-api"})
 
 
-router = DefaultRouter()
-router.register("academic-years", AcademicYearViewSet, basename="academic-year")
-router.register("classes", SchoolClassViewSet, basename="school-class")
-router.register("sections", SectionViewSet, basename="section")
-router.register("subjects", SubjectViewSet, basename="subject")
-router.register("teachers", TeacherViewSet, basename="teacher")
-router.register("students", StudentViewSet, basename="student")
-router.register("class-subjects", ClassSubjectViewSet, basename="class-subject")
-router.register("enrollments", StudentEnrollmentViewSet, basename="student-enrollment")
-router.register("departments", DepartmentViewSet, basename="department")
-router.register("programmes", ProgrammeViewSet, basename="programme")
-router.register("semesters", SemesterViewSet, basename="semester")
-router.register("courses", CourseViewSet, basename="course")
-router.register("faculty", FacultyViewSet, basename="faculty")
-router.register("campus-students", CampusStudentViewSet, basename="campus-student")
-router.register("course-offerings", CourseOfferingViewSet, basename="course-offering")
-router.register("course-enrollments", CourseEnrollmentViewSet, basename="course-enrollment")
+school_router = DefaultRouter()
+school_router.register("academic-years", AcademicYearViewSet, basename="academic-year")
+school_router.register("classes", SchoolClassViewSet, basename="school-class")
+school_router.register("sections", SectionViewSet, basename="section")
+school_router.register("subjects", SubjectViewSet, basename="subject")
+school_router.register("teachers", TeacherViewSet, basename="teacher")
+school_router.register("students", StudentViewSet, basename="student")
+school_router.register("class-subjects", ClassSubjectViewSet, basename="class-subject")
+school_router.register("enrollments", StudentEnrollmentViewSet, basename="student-enrollment")
+
+campus_router = DefaultRouter()
+campus_router.register("departments", DepartmentViewSet, basename="department")
+campus_router.register("programmes", ProgrammeViewSet, basename="programme")
+campus_router.register("semesters", SemesterViewSet, basename="semester")
+campus_router.register("courses", CourseViewSet, basename="course")
+campus_router.register("faculty", FacultyViewSet, basename="faculty")
+campus_router.register("students", CampusStudentViewSet, basename="campus-student")
+campus_router.register("course-offerings", CourseOfferingViewSet, basename="course-offering")
+campus_router.register("course-enrollments", CourseEnrollmentViewSet, basename="course-enrollment")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -43,5 +45,6 @@ urlpatterns = [
     path("api/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/auth/me/", MeView.as_view(), name="me"),
     path("api/auth/institution-context/", InstitutionContextView.as_view(), name="institution-context"),
-    path("api/school/", include(router.urls)),
+    path("api/school/", include(school_router.urls)),
+    path("api/campus/", include(campus_router.urls)),
 ]

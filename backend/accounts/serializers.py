@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 from institutions.models import Institution
@@ -28,7 +29,10 @@ class InstitutionRegistrationSerializer(serializers.Serializer):
         return value.lower()
 
     def validate(self, attrs):
-        validate_password(attrs["password"], user=User(email=attrs.get("email", "")))
+        try:
+            validate_password(attrs["password"], user=User(email=attrs.get("email", "")))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
 
     @transaction.atomic

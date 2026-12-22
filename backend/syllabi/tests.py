@@ -47,6 +47,17 @@ class SyllabusApiTests(APITestCase):
         self.assertEqual(document.institution, self.institution)
         self.assertEqual(document.uploaded_by, self.user)
         self.assertEqual(document.file_size, len(b"%PDF-1.4\n% test PDF data"))
+        self.assertTrue(document.is_active)
+        self.assertEqual(
+            SyllabusDocument.objects.filter(institution_id=self.institution.pk, is_active=True).count(),
+            1,
+            "Direct tenant-scoped query should find the uploaded document.",
+        )
+        self.assertEqual(
+            Membership.objects.filter(user=self.user, institution=self.institution, is_active=True, institution__is_active=True).count(),
+            1,
+            "Expected exactly one active membership for this tenant.",
+        )
         list_response = self.client.get("/api/syllabi/documents/")
         self.assertEqual(list_response.status_code, 200, f"List response: {list_response.status_code} {getattr(list_response, 'data', None)}")
         self.assertTrue(any(str(item["id"]) == str(document.pk) for item in list_response.data), f"Uploaded document missing from tenant list: {list_response.data}; document_institution={document.institution_id}; selected_institution={self.institution.pk}; active={document.is_active}")

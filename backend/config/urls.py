@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from accounts.views import RegisterInstitutionView, LoginView, LogoutView, MeView, InstitutionContextView
-from schools.views import (
+from campuses.views import (DepartmentViewSet, ProgrammeViewSet, SemesterViewSet, CourseViewSet, FacultyViewSet, CampusStudentViewSet, CourseOfferingViewSet, CourseEnrollmentViewSet)\nfrom schools.views import (
     AcademicYearViewSet, SchoolClassViewSet, SectionViewSet, SubjectViewSet,
     TeacherViewSet, StudentViewSet, ClassSubjectViewSet, StudentEnrollmentViewSet,
 )
@@ -21,7 +21,7 @@ router.register("subjects", SubjectViewSet, basename="subject")
 router.register("teachers", TeacherViewSet, basename="teacher")
 router.register("students", StudentViewSet, basename="student")
 router.register("class-subjects", ClassSubjectViewSet, basename="class-subject")
-router.register("enrollments", StudentEnrollmentViewSet, basename="student-enrollment")
+router.register("enrollments", StudentEnrollmentViewSet, basename="student-enrollment")\nrouter.register("departments", DepartmentViewSet, basename="department")\nrouter.register("programmes", ProgrammeViewSet, basename="programme")\nrouter.register("semesters", SemesterViewSet, basename="semester")\nrouter.register("courses", CourseViewSet, basename="course")\nrouter.register("faculty", FacultyViewSet, basename="faculty")\nrouter.register("campus-students", CampusStudentViewSet, basename="campus-student")\nrouter.register("course-offerings", CourseOfferingViewSet, basename="course-offering")\nrouter.register("course-enrollments", CourseEnrollmentViewSet, basename="course-enrollment")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

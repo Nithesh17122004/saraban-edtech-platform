@@ -29,7 +29,7 @@ class SchoolTenantApiTests(APITestCase):
         SchoolClass.objects.create(institution=self.institution, name="Grade 5", code="grade-5")
         response = self.client.get("/api/school/classes/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([item["code"] for item in response.data["results"]], ["grade-5"])
+        self.assertEqual([item["code"] for item in response.data], ["grade-5"])
 
     def test_section_cannot_reference_another_institutions_class(self):
         foreign_class = SchoolClass.objects.create(institution=self.other, name="Grade 10", code="grade-10")

@@ -1,11 +1,36 @@
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
+import { useState } from "react";
+
+type Role = "admin" | "faculty" | "student";
+type Page = "Overview" | "Departments" | "Courses" | "People" | "Assessments" | "Analytics";
+const roleCopy: Record<Role, { title: string; description: string }> = {
+  admin: { title: "Good morning, Admin", description: "Your institution's academic operations at a glance." },
+  faculty: { title: "Good morning, Faculty", description: "Your courses, student progress and academic tasks." },
+  student: { title: "Good morning, Student", description: "Your courses, deadlines and campus learning activity." },
+};
+const navItems: Page[] = ["Overview", "Departments", "Courses", "People", "Assessments", "Analytics"];
+
 export default function App() {
- return <main className="shell"><header><span className="brand-mark">C</span><span>SARABAN <b>EDTECH</b></span></header>
- <section className="hero"><p className="eyebrow">HIGHER EDUCATION PLATFORM</p><h1>Welcome to <span>CampusEngage.</span></h1>
- <p className="intro">A unified academic workspace for colleges and universities to manage courses, assessments and student learning.</p>
- <div className="status"><span className="dot" /> Frontend foundation ready</div><p className="api">Backend endpoint: <code>{apiBase}/health/</code></p></section>
- <section className="tiles"><article><strong>01</strong><h2>Academic structure</h2><p>Departments, programmes, semesters, courses and faculty.</p></article>
- <article><strong>02</strong><h2>Assessment studio</h2><p>Question banks, examinations and question-paper workflows.</p></article>
- <article><strong>03</strong><h2>Academic analytics</h2><p>Outcome mapping, attainment and learning performance insights.</p></article></section>
- <footer>CampusEngage · A Saraban product · Development preview</footer></main>;
+  const [role, setRole] = useState<Role>("admin");
+  const [page, setPage] = useState<Page>("Overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const copy = roleCopy[role];
+  return <div className="app-shell">
+    <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+      <a className="brand" href="#" aria-label="CampusEngage home" onClick={() => { setPage("Overview"); setMenuOpen(false); }}><span className="brand-icon">C</span><span><b>Campus</b>Engage<small>BY SARABAN</small></span></a>
+      <div className="workspace-label">CAMPUS WORKSPACE</div>
+      <nav className="side-nav" aria-label="Main navigation">{navItems.map((item,index)=><button key={item} className={page===item?"nav-item active":"nav-item"} onClick={()=>{setPage(item);setMenuOpen(false);}}><span className="nav-symbol">{["⌂","▦","▤","♙","✓","◫"][index]}</span>{item}{item==="Assessments"&&<span className="nav-count">4</span>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="help-card"><b>Need a hand?</b><p>Find help using CampusEngage.</p><button onClick={()=>setPage("Overview")}>Help centre ↗</button></div><div className="sidebar-foot">Secure campus workspace</div></div>
+    </aside>
+    {menuOpen&&<button className="mobile-scrim" aria-label="Close navigation" onClick={()=>setMenuOpen(false)}/>}
+    <main className="main-area"><header className="topbar"><button className="menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(!menuOpen)}>☰</button><div className="breadcrumb">Campus workspace <span>/</span> <b>{page}</b></div><div className="top-actions"><span className="today-label">MON, 22 DEC 2026</span><button className="icon-button" aria-label="Notifications">♧<i/></button><label className="role-picker"><span>Preview as</span><select value={role} onChange={e=>setRole(e.target.value as Role)} aria-label="Preview dashboard role"><option value="admin">Administrator</option><option value="faculty">Faculty</option><option value="student">Student</option></select></label><div className="avatar">{role==="admin"?"AD":role==="faculty"?"FC":"ST"}</div></div></header>
+      <div className="page-content"><section className="welcome-row"><div><div className="eyebrow">CAMPUS OVERVIEW</div><h1>{page==="Overview"?copy.title:page}</h1><p>{page==="Overview"?copy.description:`Manage and explore your institution's ${page.toLowerCase()} workspace.`}</p></div><button className="primary-button" onClick={()=>setPage(role==="student"?"Assessments":role==="faculty"?"Courses":"People")}>{role==="student"?"View my work":role==="faculty"?"My courses":"+ Manage people"}</button></section>
+        {page==="Overview"?<>
+          <section className="metric-grid">{(role==="admin"?[["Students","8,420","+6.2% this semester","♙"],["Faculty","312","Across 9 departments","♧"],["Courses","186","24 programmes","▤"],["Assessments","32","7 due this week","✓"]]:role==="faculty"?[["My courses","4","Across 2 programmes","▤"],["My students","184","Across all courses","♙"],["Pending reviews","16","Submissions to grade","✓"],["Next lecture","11:00 AM","Data Structures · Block B","◷"]]:[["My courses","6","This semester","▤"],["Assignments","4","Due this week","✓"],["Upcoming exams","2","Prepare ahead","◷"],["Attendance","94%","Current semester","♙"]]).map(([label,value,note,icon])=><article className="metric-card" key={label}><div className="metric-top"><span>{label}</span><span className="metric-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>)}</section>
+          <section className="content-grid"><article className="panel schedule-panel"><div className="panel-heading"><div><h2>{role==="student"?"Today's lectures":role==="faculty"?"Today's teaching schedule":"Campus activity"}</h2><p>Monday, 22 December</p></div><button className="text-button" onClick={()=>setPage("Analytics")}>View overview ↗</button></div><div className="schedule-list">{(role==="student"?[["09:00","Database Management","Lecture Hall 3 · Dr. Meena"],["11:00","Data Structures","Block B · Prof. Kumar"],["14:00","Computer Networks","Lab 04 · Dr. Arjun"]]:role==="faculty"?[["09:00","Database Management","Semester 4 · 62 students"],["11:00","Data Structures","Semester 3 · 48 students"],["14:00","Project mentoring","Research centre"]]:[["09:30","Academic council","Senate hall"],["11:00","Department review","Admin block"],["14:30","Research committee","Meeting room 2"]]).map(([time,title,meta])=><div className="schedule-item" key={time}><time>{time}</time><span className="timeline-dot"/><div><b>{title}</b><small>{meta}</small></div></div>)}</div></article>
+          <article className="panel task-panel"><div className="panel-heading"><div><h2>{role==="student"?"Your to-do list":"Needs your attention"}</h2><p>Stay on top of your academic work</p></div><span className="soft-pill">This week</span></div>{(role==="student"?[["Submit database assignment","Due today"],["Review lecture notes","Data Structures"],["Register for seminar","Due Friday"]]:role==="faculty"?[["Review assignment submissions","16 waiting"],["Publish course materials","Due tomorrow"],["Update attendance","Semester 4"]]:[["Review course registrations","24 pending"],["Approve assessment schedule","3 pending"],["Check faculty workload","This semester"]]).map(([title,meta])=><div className="task-row" key={title}><span className="task-check">✓</span><div><b>{title}</b><small>{meta}</small></div><span className="task-arrow">›</span></div>)}</article></section>
+          <section className="panel quick-panel"><div className="panel-heading"><div><h2>Quick access</h2><p>Tools for your role</p></div></div><div className="quick-grid">{(role==="student"?[["▤","My courses","Course content and materials","Courses"],["✓","Assessments","Tests and submissions","Assessments"],["◫","My progress","View academic performance","Analytics"]]:role==="faculty"?[["▤","Course workspace","Manage course content","Courses"],["✓","Assessment studio","Create and review assessments","Assessments"],["♙","Student directory","View your students","People"]]:[["▦","Departments","Manage academic departments","Departments"],["▤","Course catalogue","Manage courses and programmes","Courses"],["♙","People directory","Faculty and student records","People"]]).map(([icon,title,desc,target])=><button className="quick-link" key={title} onClick={()=>setPage(target as Page)}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>↗</i></button>)}</div></section>
+        </>:<section className="panel empty-workspace"><div className="empty-icon">▦</div><h2>{page} workspace</h2><p>This area is ready for the {page.toLowerCase()} workflows. Your selected role is <b>{role}</b>.</p><button className="primary-button" onClick={()=>setPage("Overview")}>Back to overview</button></section>}
+        <footer className="app-footer"><span>© 2026 Saraban · CampusEngage</span><span>Built for better learning <b>•</b> Help & support</span></footer>
+      </div></main>
+  </div>;
 }

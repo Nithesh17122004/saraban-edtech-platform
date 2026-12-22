@@ -1,6 +1,7 @@
 from pathlib import Path
 from django.http import FileResponse
 from django.core.files.storage import default_storage
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -60,7 +61,17 @@ class SyllabusDocumentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):
-        document = self.get_object()
+        # Resolve the tenant and fetch by the action's explicit primary key.
+        # The institution predicate preserves strict tenant isolation.
+        institution = resolve_request_institution(request)
+        if institution is None:
+            raise NotFound("Institution access could not be resolved.")
+        document = get_object_or_404(
+            SyllabusDocument.objects.select_related("institution"),
+            pk=pk,
+            institution=institution,
+            is_active=True,
+        )
         if not document.file:
             raise NotFound("The syllabus file is unavailable.")
         response = FileResponse(

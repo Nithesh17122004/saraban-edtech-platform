@@ -23,7 +23,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "subject_name", "course", "course_title", "difficulty", "marks",
             "tags", "options", "created_by", "is_active", "created_at", "updated_at",
         )
-        read_only_fields = ("id", "created_by", "created_at", "updated_at", "subject_name", "course_title")
+        read_only_fields = ("id", "created_by", "created_at", "updated_at", "subject_name", "course_title", "is_active")
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

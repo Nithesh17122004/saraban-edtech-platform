@@ -1,4 +1,5 @@
-import { useState } from "react";\nimport LiveQuiz from "./LiveQuiz";
+import { useState } from "react";
+import LiveQuiz from "./LiveQuiz";
 
 type Role = "admin" | "faculty" | "student";
 type Page = "Overview" | "Departments" | "Courses" | "People" | "Assessments" | "Analytics" | "Live Quiz";

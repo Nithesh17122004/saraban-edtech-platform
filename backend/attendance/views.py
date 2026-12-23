@@ -62,7 +62,8 @@ class AttendanceSessionViewSet(viewsets.ModelViewSet):
         rows = request.data.get("records")
         if not isinstance(rows, list) or not rows:
             raise ValidationError({"records": "Provide a non-empty list of attendance records."})
-        allowed = set(enrolled_user_ids(session))
+        # Normalize UUID primary keys before comparing with string IDs from JSON.
+        allowed = {str(user_id) for user_id in enrolled_user_ids(session)}
         seen = set()
         for row in rows:
             if not isinstance(row, dict):

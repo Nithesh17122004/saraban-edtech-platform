@@ -16,6 +16,7 @@ from syllabi.views import SyllabusDocumentViewSet
 from question_bank.views import QuestionViewSet
 from assessments.views import AssessmentViewSet, AssessmentAttemptViewSet, LiveQuizSessionViewSet
 from attendance.views import AttendanceSessionViewSet, MyAttendanceView
+from coursework.views import AssignmentViewSet, SubmissionViewSet
 
 
 def health(request):
@@ -48,6 +49,10 @@ syllabus_router.register("documents", SyllabusDocumentViewSet, basename="syllabu
 question_router = DefaultRouter()
 question_router.register("questions", QuestionViewSet, basename="question")
 
+coursework_router = DefaultRouter()
+coursework_router.register("assignments", AssignmentViewSet, basename="coursework-assignment")
+coursework_router.register("submissions", SubmissionViewSet, basename="coursework-submission")
+
 attendance_router = DefaultRouter()
 attendance_router.register("sessions", AttendanceSessionViewSet, basename="attendance-session")
 
@@ -70,5 +75,6 @@ urlpatterns = [
     path("api/question-bank/", include(question_router.urls)),
     path("api/", include(assessment_router.urls)),
     path("api/attendance/", include(attendance_router.urls)),
+    path("api/coursework/", include(coursework_router.urls)),
     path("api/attendance/my-summary/", MyAttendanceView.as_view(), name="my-attendance-summary"),
 ]

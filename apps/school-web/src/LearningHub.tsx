@@ -14,6 +14,8 @@ export default function LearningHub({ role, scope }: { role: Role; scope: "schoo
   const [resources, setResources] = useState<Row[]>([]);
   const [syllabi, setSyllabi] = useState<Row[]>([]);
   const [sections, setSections] = useState<Row[]>([]);
+  const [classes, setClasses] = useState<Row[]>([]);
+  const [subjects, setSubjects] = useState<Row[]>([]);
   const [classSubjects, setClassSubjects] = useState<Row[]>([]);
   const [offerings, setOfferings] = useState<Row[]>([]);
   const [message, setMessage] = useState("Connect to your institution to load coursework and learning materials.");
@@ -62,8 +64,8 @@ export default function LearningHub({ role, scope }: { role: Role; scope: "schoo
       ]);
       setAssignments(arr(a)); setResources(arr(r)); setSyllabi(arr(sy));
       if (staff && scope === "school") {
-        const [s, cs] = await Promise.all([request("/school/sections/"), request("/school/class-subjects/")]);
-        setSections(arr(s)); setClassSubjects(arr(cs));
+        const [s, cs, cl, su] = await Promise.all([request("/school/sections/"), request("/school/class-subjects/"), request("/school/classes/"), request("/school/subjects/")]);
+        setSections(arr(s)); setClassSubjects(arr(cs)); setClasses(arr(cl)); setSubjects(arr(su));
       }
       if (staff && scope === "campus") setOfferings(arr(await request("/campus/course-offerings/")));
       setMessage("Connected. Your institution's coursework and learning resources are loaded.");
@@ -160,7 +162,7 @@ export default function LearningHub({ role, scope }: { role: Role; scope: "schoo
         <label>Instructions<textarea required rows={3} value={instructions} onChange={e => setInstructions(e.target.value)} /></label>
         <label>Syllabus document<select required value={syllabusId} onChange={e => setSyllabusId(e.target.value)}><option value="">Choose syllabus</option>{syllabi.filter(s => s.target_type === scope).map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
         <div className="learning-two"><label>Syllabus unit<input required value={unit} onChange={e => setUnit(e.target.value)} placeholder="Unit I"/></label><label>Topic<input required value={topic} onChange={e => setTopic(e.target.value)} placeholder="Topic name"/></label></div>
-        {scope === "school" ? <><label>Section<select required value={sectionId} onChange={e => setSectionId(e.target.value)}><option value="">Choose section</option>{sections.map(x => <option key={x.id} value={x.id}>{x.school_class_name || x.school_class} · {x.name}</option>)}</select></label><label>Class subject<select required value={classSubjectId} onChange={e => setClassSubjectId(e.target.value)}><option value="">Choose subject</option>{classSubjects.map(x => <option key={x.id} value={x.id}>{x.subject_name || x.subject} · {x.school_class_name || x.school_class}</option>)}</select></label></> : <label>Course offering<select required value={offeringId} onChange={e => setOfferingId(e.target.value)}><option value="">Choose course</option>{offerings.map(x => <option key={x.id} value={x.id}>{x.course_title || x.course_name || x.course} · {x.semester_name || x.semester}</option>)}</select></label>}
+        {scope === "school" ? <><label>Section<select required value={sectionId} onChange={e => setSectionId(e.target.value)}><option value="">Choose section</option>{sections.map(x => <option key={x.id} value={x.id}>{x.class_name || classes.find(c => c.id === x.school_class)?.name || "Class"} · {x.name}</option>)}</select></label><label>Class subject<select required value={classSubjectId} onChange={e => setClassSubjectId(e.target.value)}><option value="">Choose subject</option>{classSubjects.map(x => <option key={x.id} value={x.id}>{subjects.find(s => s.id === x.subject)?.name || "Subject"} · {classes.find(c => c.id === x.school_class)?.name || "Class"}</option>)}</select></label></> : <label>Course offering<select required value={offeringId} onChange={e => setOfferingId(e.target.value)}><option value="">Choose course</option>{offerings.map(x => <option key={x.id} value={x.id}>{x.course_code} · {x.course_title} · {x.semester_label}</option>)}</select></label>}
         <label>Submission deadline<input required type="datetime-local" value={dueAt} onChange={e => setDueAt(e.target.value)} /></label>
         <div className="learning-two"><label>Maximum marks<input type="number" min="0.01" step="0.01" required value={maxMarks} onChange={e => setMaxMarks(e.target.value)} /></label><label className="learning-check"><input type="checkbox" checked={allowLate} onChange={e => setAllowLate(e.target.checked)}/> Allow late submissions</label></div>
         <label>Reference attachment (optional)<input type="file" onChange={e => setAssignmentFile(e.target.files?.[0] || null)}/></label>

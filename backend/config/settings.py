@@ -68,9 +68,14 @@ if DATABASE_URL:
         }
     }
 else:
+    postgres_host = os.getenv("POSTGRES_HOST", "").strip()
+    if not postgres_host and not DEBUG:
+        raise ImproperlyConfigured(
+            "Database configuration missing: set DATABASE_URL or POSTGRES_HOST to your Render PostgreSQL host."
+        )
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": os.getenv("POSTGRES_DB", "saraban_edtech"),
         "USER": os.getenv("POSTGRES_USER", "saraban_dev"), "PASSWORD": os.getenv("POSTGRES_PASSWORD", "local-dev-password-change-me"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"), "PORT": os.getenv("POSTGRES_PORT", "5432"), "CONN_MAX_AGE": int(os.getenv("POSTGRES_CONN_MAX_AGE", "60")), "OPTIONS": ({"sslmode": os.environ["POSTGRES_SSLMODE"]} if os.getenv("POSTGRES_SSLMODE") else {})}}
+        "HOST": postgres_host or "localhost", "PORT": os.getenv("POSTGRES_PORT", "5432"), "CONN_MAX_AGE": int(os.getenv("POSTGRES_CONN_MAX_AGE", "60")), "OPTIONS": ({"sslmode": os.environ["POSTGRES_SSLMODE"]} if os.getenv("POSTGRES_SSLMODE") else {})}}
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]

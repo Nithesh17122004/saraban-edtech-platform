@@ -8,3 +8,4 @@ channels-redis>=4.2,<5
 daphne>=4.1,<5
 gunicorn>=23,<24
 django-storages[s3]>=1.14,<2
+whitenoise>=6.8,<7

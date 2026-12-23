@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type Role = "admin" | "teacher" | "faculty" | "student";
 type Row = Record<string, any>;

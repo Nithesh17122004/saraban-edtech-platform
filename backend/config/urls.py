@@ -66,6 +66,7 @@ assessment_router.register("assessment-attempts", AssessmentAttemptViewSet, base
 assessment_router.register("live-sessions", LiveQuizSessionViewSet, basename="live-session")
 
 urlpatterns = [
+    path("", health, name="root-health"),
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
     path("api/auth/register-institution/", RegisterInstitutionView.as_view(), name="register-institution"),

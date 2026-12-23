@@ -70,6 +70,46 @@ class AssessmentApiTests(APITestCase):
         self.assertEqual(str(submitted.data["score"]), "2.00")
         self.assertEqual(AssessmentAttempt.objects.get(id=attempt_id).status, "submitted")
 
+    def test_teacher_can_manually_grade_short_answer(self):
+        from .models import AssessmentQuestion, AttemptAnswer
+        short = Question.objects.create(
+            institution=self.institution, scope="school", question_type=Question.Type.SHORT_ANSWER,
+            prompt="Explain addition.", subject=self.subject, created_by=self.teacher,
+        )
+        AssessmentQuestion.objects.create(assessment=self.assessment, question=short, position=1, marks=5)
+        self._authenticate(self.student, "student")
+        started = self.client.post(f"/api/assessments/{self.assessment.id}/start/", {}, format="json")
+        attempt_id = started.data["attempt"]["id"]
+        submitted = self.client.post(f"/api/assessment-attempts/{attempt_id}/submit/", {
+            "answers": [
+                {"question_id": str(self.question.id), "selected_option_ids": [str(self.correct.id)]},
+                {"question_id": str(short.id), "answer_text": "Combining two quantities."},
+            ]
+        }, format="json")
+        self.assertEqual(submitted.status_code, 200, submitted.data)
+        self.assertTrue(submitted.data["needs_manual_review"])
+        self._authenticate(self.teacher, "teacher")
+        review = self.client.get(f"/api/assessment-attempts/{attempt_id}/review/")
+        self.assertEqual(review.status_code, 200, review.data)
+        manual = next(row for row in review.data if row["question_id"] == str(short.id))
+        graded = self.client.post(f"/api/assessment-attempts/{attempt_id}/review/", {
+            "answers": [{"answer_id": manual["id"], "awarded_marks": "4.00"}]
+        }, format="json")
+        self.assertEqual(graded.status_code, 200, graded.data)
+        self.assertFalse(graded.data["needs_manual_review"])
+        self.assertEqual(str(graded.data["score"]), "6.00")
+        self.assertEqual(AttemptAnswer.objects.get(id=manual["id"]).is_correct, False)
+
+    def test_student_cannot_review_assessment_attempt(self):
+        self._authenticate(self.student, "student")
+        started = self.client.post(f"/api/assessments/{self.assessment.id}/start/", {}, format="json")
+        attempt_id = started.data["attempt"]["id"]
+        self.client.post(f"/api/assessment-attempts/{attempt_id}/submit/", {
+            "answers": [{"question_id": str(self.question.id), "selected_option_ids": [str(self.correct.id)]}]
+        }, format="json")
+        response = self.client.get(f"/api/assessment-attempts/{attempt_id}/review/")
+        self.assertEqual(response.status_code, 403)
+
     def test_student_cannot_start_unpublished_assessment(self):
         self.assessment.is_published = False
         self.assessment.save()

@@ -178,6 +178,60 @@ class AssessmentAttemptViewSet(viewsets.ReadOnlyModelViewSet):
             attempt.save(update_fields=("score", "needs_manual_review", "status", "submitted_at"))
         return Response(AssessmentAttemptSerializer(attempt).data)
 
+    @action(detail=True, methods=["get", "post"])
+    def review(self, request, pk=None):
+        if request.membership.role not in (Membership.Role.INSTITUTION_ADMIN, Membership.Role.TEACHER):
+            raise PermissionDenied("Only institution staff can review assessment answers.")
+        attempt = self.get_object()
+        if attempt.status != AssessmentAttempt.Status.SUBMITTED:
+            raise ValidationError("Only submitted attempts can be reviewed.")
+        answers = attempt.answers.select_related("question").all()
+        if request.method == "GET":
+            item_marks = {str(item.question_id): item.marks for item in attempt.assessment.items.all()}
+            return Response([{
+                "id": str(answer.id), "question_id": str(answer.question_id),
+                "prompt": answer.question.prompt, "question_type": answer.question.question_type,
+                "answer_text": answer.answer_text, "selected_option_ids": answer.selected_option_ids,
+                "awarded_marks": str(answer.awarded_marks),
+                "max_marks": str(item_marks.get(str(answer.question_id), Decimal("0"))),
+                "is_correct": answer.is_correct,
+            } for answer in answers])
+        if not attempt.needs_manual_review:
+            raise ValidationError("This attempt does not have answers pending manual review.")
+        scores = request.data.get("answers")
+        if not isinstance(scores, list) or not scores:
+            raise ValidationError({"answers": "Provide a non-empty list of answer scores."})
+        by_id = {str(answer.id): answer for answer in answers}
+        seen = set()
+        with transaction.atomic():
+            for row in scores:
+                if not isinstance(row, dict):
+                    raise ValidationError({"answers": "Each score must be an object."})
+                answer_id = str(row.get("answer_id", ""))
+                if answer_id not in by_id or answer_id in seen:
+                    raise ValidationError({"answers": "Answer IDs must be unique and belong to this attempt."})
+                seen.add(answer_id)
+                answer = by_id[answer_id]
+                if answer.question.question_type != Question.Type.SHORT_ANSWER:
+                    raise ValidationError({"answers": "Only short-answer responses can be manually graded."})
+                try:
+                    awarded = Decimal(str(row.get("awarded_marks")))
+                except Exception:
+                    raise ValidationError({"answers": "awarded_marks must be a valid number."})
+                max_marks = attempt.assessment.items.get(question_id=answer.question_id).marks
+                if not awarded.is_finite() or awarded < 0 or awarded > max_marks:
+                    raise ValidationError({"answers": f"Marks must be between 0 and {max_marks}."})
+                answer.awarded_marks = awarded
+                answer.is_correct = awarded == max_marks
+                answer.save(update_fields=("awarded_marks", "is_correct"))
+            remaining = answers.filter(question__question_type=Question.Type.SHORT_ANSWER).exclude(id__in=seen).exists()
+            if remaining:
+                raise ValidationError({"answers": "Grade every short-answer response before completing the review."})
+            attempt.score = sum((answer.awarded_marks for answer in answers), Decimal("0"))
+            attempt.needs_manual_review = False
+            attempt.save(update_fields=("score", "needs_manual_review"))
+        return Response(AssessmentAttemptSerializer(attempt).data)
+
 
 from rest_framework import mixins
 from rest_framework.viewsets import GenericViewSet

@@ -1,12 +1,12 @@
 services:
   - type: web
-    name: saraban-edtech-api-test
-    runtime: python
+    name: saraban-edtech-platform
+    runtime: docker
     plan: free
     region: singapore
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: python manage.py migrate && daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health/
     autoDeploy: true
     envVars:
@@ -20,46 +20,8 @@ services:
         value: https://saraban-school-test.onrender.com,https://saraban-college-test.onrender.com
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
         value: https://saraban-school-test.onrender.com,https://saraban-college-test.onrender.com
-      - key: POSTGRES_DB
-        fromDatabase:
-          name: saraban-edtech-db-test
-          property: database
-      - key: POSTGRES_USER
-        fromDatabase:
-          name: saraban-edtech-db-test
-          property: user
-      - key: POSTGRES_PASSWORD
-        fromDatabase:
-          name: saraban-edtech-db-test
-          property: password
-      - key: POSTGRES_HOST
-        fromDatabase:
-          name: saraban-edtech-db-test
-          property: host
-      - key: POSTGRES_PORT
-        fromDatabase:
-          name: saraban-edtech-db-test
-          property: port
-      - key: POSTGRES_SSLMODE
-        value: require
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: saraban-edtech-redis-test
-          property: connectionString
-      - key: CHANNEL_REDIS_URL
-        fromService:
-          type: keyvalue
-          name: saraban-edtech-redis-test
-          property: connectionString
       - key: MEDIA_STORAGE_BACKEND
         value: local
-
-  - type: keyvalue
-    name: saraban-edtech-redis-test
-    plan: free
-    region: singapore
-    ipAllowList: []
 
   - type: web
     runtime: static
@@ -84,11 +46,3 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         value: https://saraban-edtech-platform.onrender.com/api
-
-databases:
-  - name: saraban-edtech-db-test
-    databaseName: saraban_edtech_test
-    user: saraban_edtech_test
-    plan: free
-    region: singapore
-    ipAllowList: []

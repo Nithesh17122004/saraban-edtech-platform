@@ -1,5 +1,6 @@
 import { useState } from "react";
 import LiveQuiz from "./LiveQuiz";
+import LearningHub from "./LearningHub";
 
 type Role = "admin" | "teacher" | "student";
 type Page = "Overview" | "Classes" | "People" | "Subjects" | "Assessments" | "Calendar" | "Live Quiz";
@@ -10,7 +11,7 @@ const roleCopy: Record<Role, { label: string; title: string; description: string
   student: { label: "Student", title: "Good morning, Student", description: "Pick up where you left off and stay on track today." },
 };
 
-const navItems: Page[] = ["Overview", "Classes", "People", "Subjects", "Assessments", "Live Quiz", "Calendar"];
+const navItems: Page[] = ["Overview", "Classes", "People", "Subjects", "Assessments", "Live Quiz", "Coursework & Resources", "Calendar"];
 
 export default function App() {
   const [role, setRole] = useState<Role>("admin");
@@ -52,7 +53,7 @@ export default function App() {
         <div className="page-content">
           <section className="welcome-row"><div><div className="eyebrow">SCHOOL OVERVIEW</div><h1>{page === "Overview" ? copy.title : page}</h1><p>{page === "Overview" ? copy.description : `Manage and explore your school's ${page.toLowerCase()} workspace.`}</p></div><button className="primary-button" onClick={() => setPage(role === "student" ? "Assessments" : role === "teacher" ? "Classes" : "People")}>{role === "student" ? "View my work" : role === "teacher" ? "My classes" : "+ Add people"}</button></section>
 
-          {page === "Live Quiz" ? <LiveQuiz role={role} /> : page === "Overview" ? <>
+          {page === "Live Quiz" ? <LiveQuiz role={role} /> : page === "Coursework & Resources" ? <LearningHub role={role} scope="school" /> : page === "Overview" ? <>
             <section className="metric-grid" aria-label="School summary">
               {(role === "admin" ? [["Students","1,248","+4.8% this term","♙"],["Teachers","68","Across 12 departments","♧"],["Classes","42","6 sections need review","▦"],["Assessments","18","5 due this week","✓"]] : role === "teacher" ? [["My classes","5","Across 3 grades","▦"],["My students","146","Across all sections","♙"],["Pending reviews","12","Assignments to grade","✓"],["Next class","10:30 AM","Grade 8 · Mathematics","◷"]] : [["My subjects","6","This academic year","▤"],["Assignments","3","Due this week","✓"],["Upcoming tests","2","Prepare ahead","◷"],["Attendance","96%","Your current average","♙"]]).map(([label,value,note,icon]) => <article className="metric-card" key={label}><div className="metric-top"><span>{label}</span><span className="metric-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>)}
             </section>

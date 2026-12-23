@@ -7,7 +7,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: python manage.py migrate && daphne -b 0.0.0.0 -p $PORT config.asgi:application
-    healthCheckPath: /admin/login/
+    healthCheckPath: /api/health/
     autoDeploy: true
     envVars:
       - key: DJANGO_DEBUG
@@ -15,7 +15,7 @@ services:
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
-        value: saraban-edtech-api-test.onrender.com
+        value: saraban-edtech-platform.onrender.com
       - key: DJANGO_CORS_ALLOWED_ORIGINS
         value: https://saraban-school-test.onrender.com,https://saraban-college-test.onrender.com
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
@@ -71,7 +71,7 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://saraban-edtech-api-test.onrender.com/api
+        value: https://saraban-edtech-platform.onrender.com/api
 
   - type: web
     runtime: static
@@ -83,7 +83,7 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://saraban-edtech-api-test.onrender.com/api
+        value: https://saraban-edtech-platform.onrender.com/api
 
 databases:
   - name: saraban-edtech-db-test

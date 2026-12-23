@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-local-development-key")
@@ -9,7 +10,7 @@ ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "loc
 INSTALLED_APPS = [
     "daphne", "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "rest_framework", "rest_framework.authtoken", "corsheaders", "channels",
+    "rest_framework", "rest_framework.authtoken", "corsheaders", "channels", "storages",
     "institutions", "accounts", "schools", "campuses", "syllabi", "question_bank", "assessments",
 ]
 MIDDLEWARE = [
@@ -56,7 +57,36 @@ CHANNEL_LAYERS = {
         else {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     )
 }
+
+# Local disk is the zero-configuration default. S3-compatible storage is opt-in.
+MEDIA_STORAGE_BACKEND = os.getenv("MEDIA_STORAGE_BACKEND", "local").strip().lower()
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if MEDIA_STORAGE_BACKEND == "s3":
+    required_storage_settings = ("S3_BUCKET_NAME", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_ENDPOINT_URL")
+    missing_storage_settings = [name for name in required_storage_settings if not os.getenv(name)]
+    if missing_storage_settings:
+        raise ImproperlyConfigured(
+            "S3 storage selected but missing environment variables: " + ", ".join(missing_storage_settings)
+        )
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
+    AWS_STORAGE_BUCKET_NAME = os.environ["S3_BUCKET_NAME"]
+    AWS_ACCESS_KEY_ID = os.environ["S3_ACCESS_KEY_ID"]
+    AWS_SECRET_ACCESS_KEY = os.environ["S3_SECRET_ACCESS_KEY"]
+    AWS_S3_ENDPOINT_URL = os.environ["S3_ENDPOINT_URL"]
+    AWS_S3_REGION_NAME = os.getenv("S3_REGION_NAME", "auto")
+    AWS_S3_SIGNATURE_VERSION = "s3v4"
+    AWS_S3_ADDRESSING_STYLE = os.getenv("S3_ADDRESSING_STYLE", "path")
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "private, max-age=0, no-cache"}
+elif MEDIA_STORAGE_BACKEND != "local":
+    raise ImproperlyConfigured("MEDIA_STORAGE_BACKEND must be either 'local' or 's3'.")
+
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024

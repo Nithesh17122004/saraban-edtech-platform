@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
             ("session", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="records", to="attendance.attendancesession")),
             ("student", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="attendance_records", to="accounts.user")),
         ]),
-        migrations.AddConstraint(model_name="attendancesession", constraint=models.CheckConstraint(condition=models.Q(models.Q(("scope", "school"), ("section__isnull", False), ("course_offering__isnull", True)), models.Q(("scope", "campus"), ("section__isnull", True), ("course_offering__isnull", False)), _connector="OR"), name="attendance_scope_target_match")),
+        migrations.AddConstraint(model_name="attendancesession", constraint=models.CheckConstraint(condition=models.Q(scope="school", section__isnull=False, course_offering__isnull=True) | models.Q(scope="campus", section__isnull=True, course_offering__isnull=False), name="attendance_scope_target_match")),
         migrations.AddConstraint(model_name="attendancesession", constraint=models.UniqueConstraint(condition=models.Q(("section__isnull", False)), fields=("institution", "session_date", "section"), name="uniq_school_attendance_session_day")),
         migrations.AddConstraint(model_name="attendancesession", constraint=models.UniqueConstraint(condition=models.Q(("course_offering__isnull", False)), fields=("institution", "session_date", "course_offering"), name="uniq_campus_attendance_session_day")),
         migrations.AddIndex(model_name="attendancesession", index=models.Index(fields=["institution", "session_date", "scope"], name="attendance_inst_date_idx")),

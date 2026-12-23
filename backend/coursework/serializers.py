@@ -13,7 +13,7 @@ class AssignmentSubmissionSerializer(serializers.ModelSerializer):
     def get_student_name(self,obj): return obj.student.get_full_name() or obj.student.email
     def get_file_url(self,obj): return f"/api/coursework/submissions/{obj.pk}/download/"
 class AssignmentSerializer(serializers.ModelSerializer):
-    submissions = AssignmentSubmissionSerializer(many=True,read_only=True)
+    submissions = serializers.SerializerMethodField()
     submission_count = serializers.IntegerField(read_only=True)
     my_submission = serializers.SerializerMethodField()
     attachment_url = serializers.SerializerMethodField()
@@ -22,6 +22,11 @@ class AssignmentSerializer(serializers.ModelSerializer):
         model = Assignment
         fields = ("id","scope","title","instructions","syllabus_document","syllabus_unit","syllabus_topic","section","class_subject","course_offering","attachment","attachment_name","attachment_url","due_at","allow_late_submissions","max_marks","is_published","target_name","submission_count","submissions","my_submission","created_by","created_at")
         read_only_fields = ("id","attachment_name","attachment_url","target_name","submission_count","submissions","my_submission","created_by","created_at")
+    def get_submissions(self,obj):
+        req=self.context.get("request")
+        if req and req.membership.role in ("teacher","institution_admin"):
+            return AssignmentSubmissionSerializer(obj.submissions.all(),many=True).data
+        return []
     def get_attachment_url(self,obj): return f"/api/coursework/assignments/{obj.pk}/download-attachment/" if obj.attachment else None
     def get_target_name(self,obj):
         return f"{obj.section.school_class.name} · {obj.section.name} · {obj.class_subject.subject.name}" if obj.scope == "school" else f"{obj.course_offering.course.code} · {obj.course_offering.course.title}"

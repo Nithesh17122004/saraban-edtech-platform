@@ -64,7 +64,7 @@ class SubmissionViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         qs=AssignmentSubmission.objects.filter(assignment__institution=self.request.institution).select_related("assignment","student","graded_by")
         if self.request.membership.role==Membership.Role.STUDENT: return qs.filter(student=self.request.user)
-        if self.request.membership.role==Membership.Role.TEACHER: return qs.filter(assignment__created_by=self.request.user)
+        if self.request.membership.role==Membership.Role.TEACHER: return qs.filter(Q(assignment__created_by=self.request.user)|Q(assignment__class_subject__teacher__user=self.request.user)|Q(assignment__course_offering__faculty__user=self.request.user)).distinct()
         return qs
     @action(detail=True,methods=["get"],url_path="download")
     def download(self,request,pk=None):
@@ -73,7 +73,7 @@ class SubmissionViewSet(viewsets.ReadOnlyModelViewSet):
     def grade(self,request,pk=None):
         if request.membership.role not in STAFF: raise PermissionDenied("Only faculty can grade submissions.")
         item=self.get_object()
-        if request.membership.role==Membership.Role.TEACHER and item.assignment.created_by_id!=request.user.id: raise PermissionDenied("Only the assigning faculty member can grade this submission.")
+        if request.membership.role==Membership.Role.TEACHER and item.assignment.created_by_id!=request.user.id and not (item.assignment.class_subject_id and item.assignment.class_subject.teacher_id and item.assignment.class_subject.teacher.user_id==request.user.id) and not (item.assignment.course_offering_id and item.assignment.course_offering.faculty_id and item.assignment.course_offering.faculty.user_id==request.user.id): raise PermissionDenied("Only the faculty assigned to this class/course can grade this submission.")
         try: marks=Decimal(str(request.data.get("marks_awarded")))
         except (InvalidOperation,TypeError): raise ValidationError({"marks_awarded":"Enter valid marks."})
         if not marks.is_finite() or marks<0 or marks>item.assignment.max_marks: raise ValidationError({"marks_awarded":f"Marks must be between 0 and {item.assignment.max_marks}."})

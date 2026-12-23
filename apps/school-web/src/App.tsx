@@ -3,7 +3,7 @@ import LiveQuiz from "./LiveQuiz";
 import LearningHub from "./LearningHub";
 
 type Role = "admin" | "teacher" | "student";
-type Page = "Overview" | "Classes" | "People" | "Subjects" | "Assessments" | "Calendar" | "Live Quiz";
+type Page = "Overview" | "Classes" | "People" | "Subjects" | "Assessments" | "Calendar" | "Live Quiz" | "Coursework & Resources";
 
 const roleCopy: Record<Role, { label: string; title: string; description: string }> = {
   admin: { label: "School administrator", title: "Good morning, Admin", description: "Here is your school's academic overview for today." },

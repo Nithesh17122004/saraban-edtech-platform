@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 
 type Role = "admin" | "teacher" | "faculty" | "student";
 type Row = Record<string, any>;
-const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\\/$/, "");
+const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
 const arr = (value: any): Row[] => Array.isArray(value) ? value : value?.results || [];
 
 export default function LearningHub({ role, scope }: { role: Role; scope: "school" | "campus" }) {
